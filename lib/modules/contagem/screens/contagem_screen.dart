@@ -17,10 +17,12 @@ class ContagemScreen extends StatefulWidget {
     super.key,
     required this.authController,
     required this.contagemController,
+    this.exibirAppBar = true,
   });
 
   final AuthController authController;
   final ContagemController contagemController;
+  final bool exibirAppBar;
 
   @override
   State<ContagemScreen> createState() => _ContagemScreenState();
@@ -186,39 +188,44 @@ class _ContagemScreenState extends State<ContagemScreen> {
         final rodada = ctrl.rodadaSelecionada;
 
         return Scaffold(
-          appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Contagem Mobile',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                if (widget.authController.usuario != null)
-                  Text(
-                    widget.authController.usuario!.nome,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
+          appBar: widget.exibirAppBar
+              ? AppBar(
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Contagem Mobile',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (widget.authController.usuario != null)
+                        Text(
+                          widget.authController.usuario!.nome,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Atualizar',
-                onPressed: () =>
-                    ctrl.carregarMinhasContagens(preservarSelecao: true),
-                icon: const Icon(Icons.refresh),
-              ),
-              IconButton(
-                tooltip: 'Sair',
-                onPressed: widget.authController.sair,
-                icon: const Icon(Icons.logout),
-              ),
-            ],
-          ),
+                  actions: [
+                    IconButton(
+                      tooltip: 'Atualizar',
+                      onPressed: () =>
+                          ctrl.carregarMinhasContagens(preservarSelecao: true),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    IconButton(
+                      tooltip: 'Sair',
+                      onPressed: widget.authController.sair,
+                      icon: const Icon(Icons.logout),
+                    ),
+                  ],
+                )
+              : null,
           body: RefreshIndicator(
             onRefresh: () =>
                 ctrl.carregarMinhasContagens(preservarSelecao: true),
