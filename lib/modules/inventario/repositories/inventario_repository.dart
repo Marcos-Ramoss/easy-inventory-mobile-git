@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import '../../../core/network/dio_client.dart';
 import '../../../shared/models/pagina.dart';
 import '../models/inventario_models.dart';
@@ -166,6 +168,68 @@ class InventarioRepository {
           .whereType<Map<String, dynamic>>()
           .map(HistoricoMovimentoItem.fromJson)
           .toList();
+    } catch (error) {
+      throw DioClient.mapError(error);
+    }
+  }
+
+  Future<ImportacaoPreview> previewImportacao({
+    required String inventarioId,
+    required Uint8List bytes,
+    required String nomeArquivo,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'arquivo': MultipartFile.fromBytes(bytes, filename: nomeArquivo),
+      });
+      final response = await _dioClient.instance.post<Map<String, dynamic>>(
+        '/inventarios/$inventarioId/importacoes/preview',
+        data: formData,
+      );
+      return ImportacaoPreview.fromJson(response.data ?? const {});
+    } catch (error) {
+      throw DioClient.mapError(error);
+    }
+  }
+
+  Future<int> confirmarImportacao({
+    required String inventarioId,
+    required Uint8List bytes,
+    required String nomeArquivo,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'arquivo': MultipartFile.fromBytes(bytes, filename: nomeArquivo),
+      });
+      final response = await _dioClient.instance.post<Map<String, dynamic>>(
+        '/inventarios/$inventarioId/importacoes/confirmar',
+        data: formData,
+      );
+      return (response.data?['totalItensImportados'] as num?)?.toInt() ?? 0;
+    } catch (error) {
+      throw DioClient.mapError(error);
+    }
+  }
+
+  Future<Uint8List> baixarModeloPlanilha() async {
+    return _baixarBytes('/importacoes/modelo.xlsx');
+  }
+
+  Future<Uint8List> exportarExcel(String inventarioId) async {
+    return _baixarBytes('/inventarios/$inventarioId/relatorios/resultado.xlsx');
+  }
+
+  Future<Uint8List> exportarPdf(String inventarioId) async {
+    return _baixarBytes('/inventarios/$inventarioId/relatorios/resultado.pdf');
+  }
+
+  Future<Uint8List> _baixarBytes(String path) async {
+    try {
+      final response = await _dioClient.instance.get<List<int>>(
+        path,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(response.data ?? const []);
     } catch (error) {
       throw DioClient.mapError(error);
     }

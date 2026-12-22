@@ -1,5 +1,9 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/arquivo_share_helper.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/skeleton_box.dart';
 import '../../cliente/models/cliente_models.dart';
@@ -57,6 +61,55 @@ class _InventarioDetalheScreenState extends State<InventarioDetalheScreen> {
         severity: AppToastSeverity.error,
       );
     }
+  }
+
+  Future<void> _selecionarPlanilha() async {
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['xlsx', 'xls', 'csv'],
+    );
+    if (files.isEmpty || !mounted) return;
+
+    final file = files.first;
+    if (file.path == null || !mounted) return;
+    final bytes = await File(file.path!).readAsBytes();
+    if (!mounted) return;
+
+    final ok = await widget.controller.preVisualizarPlanilha(
+      bytes: bytes,
+      nomeArquivo: file.name,
+    );
+    if (!ok && mounted && widget.controller.erro != null) {
+      AppToast.show(
+        context,
+        title: 'Erro na planilha',
+        message: widget.controller.erro!,
+        severity: AppToastSeverity.error,
+      );
+    }
+  }
+
+  Future<void> _compartilharArquivo(
+    Future<Uint8List?> Function() loader,
+    String nomeArquivo,
+    String titulo,
+  ) async {
+    final bytes = await loader();
+    if (!mounted) return;
+    if (bytes == null) {
+      AppToast.show(
+        context,
+        title: 'Erro',
+        message: widget.controller.erro ?? 'Falha ao gerar arquivo.',
+        severity: AppToastSeverity.error,
+      );
+      return;
+    }
+    await ArquivoShareHelper.compartilharBytes(
+      bytes: bytes,
+      nomeArquivo: nomeArquivo,
+      titulo: titulo,
+    );
   }
 
   Future<void> _abrirSeletorOperadores(RodadaResumo rodada) async {
@@ -304,7 +357,32 @@ class _InventarioDetalheScreenState extends State<InventarioDetalheScreen> {
                             aoFinalizar: () => _executarComFeedback(
                               ctrl.finalizarInventario,
                             ),
+                            aoExportarExcel: () => _compartilharArquivo(
+                              ctrl.exportarExcel,
+                              'resultado-inventario.xlsx',
+                              det.resumo.descricao,
+                            ),
+                            aoExportarPdf: () => _compartilharArquivo(
+                              ctrl.exportarPdf,
+                              'relatorio-inventario.pdf',
+                              det.resumo.descricao,
+                            ),
                           ),
+                          if (det.resumo.status == 'ABERTO') ...[
+                            const SizedBox(height: 12),
+                            _CardImportacaoPlanilha(
+                              ctrl: ctrl,
+                              aoSelecionar: _selecionarPlanilha,
+                              aoBaixarModelo: () => _compartilharArquivo(
+                                ctrl.baixarModeloPlanilha,
+                                'modelo-importacao-easy-inventory.xlsx',
+                                'Modelo de Importação Easy Inventory',
+                              ),
+                              aoConfirmar: () => _executarComFeedback(
+                                ctrl.confirmarImportacao,
+                              ),
+                            ),
+                          ],
                           if (det.resumo.status != 'ABERTO') ...[
                             const SizedBox(height: 12),
                             _CardRodadas(
@@ -340,6 +418,8 @@ class _CardAcoesTopo extends StatelessWidget {
     required this.executando,
     required this.aoLiberar,
     required this.aoFinalizar,
+    required this.aoExportarExcel,
+    required this.aoExportarPdf,
   });
 
   final InventarioDetalhe detalhe;
@@ -347,6 +427,8 @@ class _CardAcoesTopo extends StatelessWidget {
   final bool executando;
   final VoidCallback aoLiberar;
   final VoidCallback aoFinalizar;
+  final VoidCallback aoExportarExcel;
+  final VoidCallback aoExportarPdf;
 
   @override
   Widget build(BuildContext context) {
@@ -396,14 +478,39 @@ class _CardAcoesTopo extends StatelessWidget {
                 icon: const Icon(Icons.play_arrow),
                 label: const Text('Liberar para contagem'),
               ),
-            ] else if (podeFinalizar) ...[
+            ] else ...[
               const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: executando ? null : aoFinalizar,
-                style: FilledButton.styleFrom(backgroundColor: AppTheme.success),
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text('Finalizar inventário'),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: executando ? null : aoExportarExcel,
+                      icon: const Icon(Icons.table_chart_outlined, size: 18),
+                      label: const Text('Excel'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: executando ? null : aoExportarPdf,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.danger,
+                      ),
+                      icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                      label: const Text('PDF'),
+                    ),
+                  ),
+                ],
               ),
+              if (podeFinalizar) ...[
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: executando ? null : aoFinalizar,
+                  style: FilledButton.styleFrom(backgroundColor: AppTheme.success),
+                  icon: const Icon(Icons.check_circle_outline),
+                  label: const Text('Finalizar inventário'),
+                ),
+              ],
             ],
           ],
         ),
@@ -896,6 +1003,171 @@ class _CardItensImportados extends StatelessWidget {
                   ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class _CardImportacaoPlanilha extends StatelessWidget {
+  const _CardImportacaoPlanilha({
+    required this.ctrl,
+    required this.aoSelecionar,
+    required this.aoBaixarModelo,
+    required this.aoConfirmar,
+  });
+
+  final InventarioDetalheController ctrl;
+  final VoidCallback aoSelecionar;
+  final VoidCallback aoBaixarModelo;
+  final VoidCallback aoConfirmar;
+
+  @override
+  Widget build(BuildContext context) {
+    final prev = ctrl.previewImportacao;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Importar planilha (.xlsx, .xls ou .csv)',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Colunas: Código, SKU (opc.), Nome, Quantidade, Unidade (opc.), Endereço (opc.)',
+              style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: ctrl.executandoAcao ? null : aoSelecionar,
+                    icon: const Icon(Icons.upload_file, size: 18),
+                    label: const Text('Selecionar planilha'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: ctrl.executandoAcao ? null : aoBaixarModelo,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(110, 48),
+                  ),
+                  icon: const Icon(Icons.download, size: 18),
+                  label: const Text('Modelo'),
+                ),
+              ],
+            ),
+            if (prev != null) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  _BadgePreview('Total: ${prev.totalLinhas}', AppTheme.primary, AppTheme.primarySoft),
+                  _BadgePreview('Válidas: ${prev.linhasValidas}', AppTheme.success, AppTheme.successSoft),
+                  if (prev.linhasComErro > 0)
+                    _BadgePreview('Erros: ${prev.linhasComErro}', AppTheme.danger, AppTheme.dangerSoft),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...prev.linhas.take(10).map(
+                    (l) => Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surface,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: l.valida ? AppTheme.border : AppTheme.danger,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'L${l.linha} · ${l.nome.isEmpty ? l.codigo : l.nome}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                if (!l.valida && l.erro != null)
+                                  Text(
+                                    l.erro!,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppTheme.danger,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            l.valida ? Icons.check_circle : Icons.error_outline,
+                            size: 18,
+                            color: l.valida ? AppTheme.success : AppTheme.danger,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: (prev.linhasComErro > 0 || ctrl.executandoAcao)
+                          ? null
+                          : aoConfirmar,
+                      icon: const Icon(Icons.check, size: 18),
+                      label: const Text('Confirmar'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: ctrl.executandoAcao ? null : ctrl.cancelarPreview,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(110, 48),
+                    ),
+                    icon: const Icon(Icons.close, size: 18),
+                    label: const Text('Cancelar'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BadgePreview extends StatelessWidget {
+  const _BadgePreview(this.texto, this.cor, this.bg);
+
+  final String texto;
+  final Color cor;
+  final Color bg;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        texto,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cor),
       ),
     );
   }

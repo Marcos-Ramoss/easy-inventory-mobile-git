@@ -21,6 +21,9 @@ import 'modules/inventario/controllers/inventario_detalhe_controller.dart';
 import 'modules/inventario/controllers/inventarios_controller.dart';
 import 'modules/inventario/repositories/inventario_repository.dart';
 import 'modules/inventario/services/inventario_service.dart';
+import 'modules/relatorio/controllers/configuracao_pdf_controller.dart';
+import 'modules/relatorio/repositories/relatorio_repository.dart';
+import 'modules/relatorio/services/relatorio_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,6 +46,7 @@ class _EasyInventoryMobileAppState extends State<EasyInventoryMobileApp> {
   late final InventarioDetalheController _inventarioDetalheController;
   late final UsuariosController _usuariosController;
   late final ClientesController _clientesController;
+  late final ConfiguracaoPdfController _configuracaoPdfController;
   late final ContagemController _contagemController;
 
   @override
@@ -56,6 +60,7 @@ class _EasyInventoryMobileAppState extends State<EasyInventoryMobileApp> {
     final clienteService = ClienteService(ClienteRepository(_dioClient));
     final inventarioService =
         InventarioService(InventarioRepository(_dioClient));
+    final relatorioService = RelatorioService(RelatorioRepository(_dioClient));
 
     _authController = AuthController(
       AuthService(
@@ -77,6 +82,10 @@ class _EasyInventoryMobileAppState extends State<EasyInventoryMobileApp> {
     );
     _usuariosController = UsuariosController(clienteService);
     _clientesController = ClientesController(clienteService);
+    _configuracaoPdfController = ConfiguracaoPdfController(
+      clienteService: clienteService,
+      relatorioService: relatorioService,
+    );
     _contagemController = ContagemController(
       ContagemService(
         repository: ContagemRepository(_dioClient),
@@ -93,6 +102,7 @@ class _EasyInventoryMobileAppState extends State<EasyInventoryMobileApp> {
     _inventarioDetalheController.dispose();
     _usuariosController.dispose();
     _clientesController.dispose();
+    _configuracaoPdfController.dispose();
     _contagemController.dispose();
     super.dispose();
   }
@@ -123,6 +133,7 @@ class _EasyInventoryMobileAppState extends State<EasyInventoryMobileApp> {
             inventarioDetalheController: _inventarioDetalheController,
             usuariosController: _usuariosController,
             clientesController: _clientesController,
+            configuracaoPdfController: _configuracaoPdfController,
             contagemController: _contagemController,
           );
         },

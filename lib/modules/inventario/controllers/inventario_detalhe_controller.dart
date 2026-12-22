@@ -40,6 +40,10 @@ class InventarioDetalheController extends ChangeNotifier {
   String? _erro;
   Timer? _pollingTimer;
 
+  ImportacaoPreview? _previewImportacao;
+  Uint8List? _arquivoImportacaoBytes;
+  String? _arquivoImportacaoNome;
+
   InventarioDetalhe? get detalhe => _detalhe;
   List<RodadaResumo> get rodadas => _rodadas;
   List<UsuarioClienteResumo> get operadores => _operadores;
@@ -57,6 +61,8 @@ class InventarioDetalheController extends ChangeNotifier {
   bool get carregando => _carregando;
   bool get executandoAcao => _executandoAcao;
   String? get erro => _erro;
+  ImportacaoPreview? get previewImportacao => _previewImportacao;
+  String? get arquivoImportacaoNome => _arquivoImportacaoNome;
 
   bool get emContagem => _detalhe?.resumo.status == 'EM_CONTAGEM';
 
@@ -211,6 +217,95 @@ class InventarioDetalheController extends ChangeNotifier {
 
   Future<List<HistoricoMovimentoItem>> buscarHistoricoItem(String itemId) {
     return _inventarioService.listarHistoricoItem(_inventarioId, itemId);
+  }
+
+  Future<bool> preVisualizarPlanilha({
+    required Uint8List bytes,
+    required String nomeArquivo,
+  }) async {
+    _executandoAcao = true;
+    _erro = null;
+    notifyListeners();
+
+    try {
+      _previewImportacao = await _inventarioService.previewImportacao(
+        inventarioId: _inventarioId,
+        bytes: bytes,
+        nomeArquivo: nomeArquivo,
+      );
+      _arquivoImportacaoBytes = bytes;
+      _arquivoImportacaoNome = nomeArquivo;
+      _executandoAcao = false;
+      notifyListeners();
+      return true;
+    } on ApiException catch (e) {
+      _erro = e.message;
+      _executandoAcao = false;
+      notifyListeners();
+      return false;
+    } catch (_) {
+      _erro = 'Erro ao ler a planilha.';
+      _executandoAcao = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  void cancelarPreview() {
+    _previewImportacao = null;
+    _arquivoImportacaoBytes = null;
+    _arquivoImportacaoNome = null;
+    notifyListeners();
+  }
+
+  Future<String?> confirmarImportacao() async {
+    final bytes = _arquivoImportacaoBytes;
+    final nome = _arquivoImportacaoNome;
+    if (bytes == null || nome == null) return null;
+
+    return _executarAcao(() async {
+      final total = await _inventarioService.confirmarImportacao(
+        inventarioId: _inventarioId,
+        bytes: bytes,
+        nomeArquivo: nome,
+      );
+      _previewImportacao = null;
+      _arquivoImportacaoBytes = null;
+      _arquivoImportacaoNome = null;
+      await carregarTudo();
+      return '$total itens importados com sucesso.';
+    });
+  }
+
+  Future<Uint8List?> baixarModeloPlanilha() =>
+      _baixarArquivo(_inventarioService.baixarModeloPlanilha);
+
+  Future<Uint8List?> exportarExcel() =>
+      _baixarArquivo(() => _inventarioService.exportarExcel(_inventarioId));
+
+  Future<Uint8List?> exportarPdf() =>
+      _baixarArquivo(() => _inventarioService.exportarPdf(_inventarioId));
+
+  Future<Uint8List?> _baixarArquivo(Future<Uint8List> Function() fn) async {
+    _executandoAcao = true;
+    _erro = null;
+    notifyListeners();
+    try {
+      final bytes = await fn();
+      _executandoAcao = false;
+      notifyListeners();
+      return bytes;
+    } on ApiException catch (e) {
+      _erro = e.message;
+      _executandoAcao = false;
+      notifyListeners();
+      return null;
+    } catch (_) {
+      _erro = 'Não foi possível gerar o arquivo.';
+      _executandoAcao = false;
+      notifyListeners();
+      return null;
+    }
   }
 
   Future<String?> _executarAcao(Future<String> Function() action) async {

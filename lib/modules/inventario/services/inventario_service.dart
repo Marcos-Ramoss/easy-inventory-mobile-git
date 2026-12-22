@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import '../../../shared/models/pagina.dart';
 import '../models/inventario_models.dart';
 import '../repositories/inventario_repository.dart';
@@ -77,5 +78,41 @@ class InventarioService {
     String itemId,
   ) {
     return _repository.listarHistoricoItem(inventarioId, itemId);
+  }
+
+  Future<ImportacaoPreview> previewImportacao({
+    required String inventarioId,
+    required Uint8List bytes,
+    required String nomeArquivo,
+  }) {
+    return _repository.previewImportacao(
+      inventarioId: inventarioId,
+      bytes: bytes,
+      nomeArquivo: nomeArquivo,
+    );
+  }
+
+  Future<int> confirmarImportacao({
+    required String inventarioId,
+    required Uint8List bytes,
+    required String nomeArquivo,
+  }) {
+    return _repository.confirmarImportacao(
+      inventarioId: inventarioId,
+      bytes: bytes,
+      nomeArquivo: nomeArquivo,
+    );
+  }
+
+  Future<Uint8List> baixarModeloPlanilha() {
+    return _repository.baixarModeloPlanilha();
+  }
+
+  Future<Uint8List> exportarExcel(String inventarioId) {
+    return _repository.exportarExcel(inventarioId);
+  }
+
+  Future<Uint8List> exportarPdf(String inventarioId) {
+    return _repository.exportarPdf(inventarioId);
   }
 }

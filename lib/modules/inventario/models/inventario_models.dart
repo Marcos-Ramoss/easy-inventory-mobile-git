@@ -286,3 +286,62 @@ class HistoricoMovimentoItem {
     );
   }
 }
+
+class ImportacaoLinhaPreview {
+  const ImportacaoLinhaPreview({
+    required this.linha,
+    required this.codigo,
+    required this.nome,
+    required this.endereco,
+    required this.quantidadeSistema,
+    required this.valida,
+    required this.erro,
+  });
+
+  final int linha;
+  final String codigo;
+  final String nome;
+  final String? endereco;
+  final int? quantidadeSistema;
+  final bool valida;
+  final String? erro;
+
+  factory ImportacaoLinhaPreview.fromJson(Map<String, dynamic> json) {
+    return ImportacaoLinhaPreview(
+      linha: (json['linha'] as num?)?.toInt() ?? 0,
+      codigo: json['codigo']?.toString() ?? '',
+      nome: json['nome']?.toString() ?? '',
+      endereco: json['endereco']?.toString(),
+      quantidadeSistema: (json['quantidadeSistema'] as num?)?.toInt(),
+      valida: json['valida'] == true,
+      erro: json['erro']?.toString(),
+    );
+  }
+}
+
+class ImportacaoPreview {
+  const ImportacaoPreview({
+    required this.totalLinhas,
+    required this.linhasValidas,
+    required this.linhasComErro,
+    required this.linhas,
+  });
+
+  final int totalLinhas;
+  final int linhasValidas;
+  final int linhasComErro;
+  final List<ImportacaoLinhaPreview> linhas;
+
+  factory ImportacaoPreview.fromJson(Map<String, dynamic> json) {
+    final rawLinhas = json['linhas'] as List<dynamic>? ?? const [];
+    return ImportacaoPreview(
+      totalLinhas: (json['totalLinhas'] as num?)?.toInt() ?? 0,
+      linhasValidas: (json['linhasValidas'] as num?)?.toInt() ?? 0,
+      linhasComErro: (json['linhasComErro'] as num?)?.toInt() ?? 0,
+      linhas: rawLinhas
+          .whereType<Map<String, dynamic>>()
+          .map(ImportacaoLinhaPreview.fromJson)
+          .toList(),
+    );
+  }
+}

@@ -11,6 +11,8 @@ import '../../modules/dashboard/screens/dashboard_screen.dart';
 import '../../modules/inventario/controllers/inventario_detalhe_controller.dart';
 import '../../modules/inventario/controllers/inventarios_controller.dart';
 import '../../modules/inventario/screens/inventarios_screen.dart';
+import '../../modules/relatorio/controllers/configuracao_pdf_controller.dart';
+import '../../modules/relatorio/screens/configuracao_pdf_screen.dart';
 import '../theme/app_theme.dart';
 
 class AppShellScreen extends StatefulWidget {
@@ -22,6 +24,7 @@ class AppShellScreen extends StatefulWidget {
     required this.inventarioDetalheController,
     required this.usuariosController,
     required this.clientesController,
+    required this.configuracaoPdfController,
     required this.contagemController,
   });
 
@@ -31,6 +34,7 @@ class AppShellScreen extends StatefulWidget {
   final InventarioDetalheController inventarioDetalheController;
   final UsuariosController usuariosController;
   final ClientesController clientesController;
+  final ConfiguracaoPdfController configuracaoPdfController;
   final ContagemController contagemController;
 
   @override
@@ -57,7 +61,8 @@ class _AppShellScreenState extends State<AppShellScreen> {
       0 => 'Dashboard',
       1 => 'Inventários',
       2 => 'Usuários',
-      3 => isAdmin ? 'Clientes' : 'Contagem Mobile',
+      3 => isAdmin ? 'Clientes' : 'Modelo PDF',
+      4 => isAdmin ? 'Modelo PDF' : 'Contagem Mobile',
       _ => 'Contagem Mobile',
     };
 
@@ -69,6 +74,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
       ),
       UsuariosScreen(controller: widget.usuariosController),
       if (isAdmin) ClientesScreen(controller: widget.clientesController),
+      ConfiguracaoPdfScreen(controller: widget.configuracaoPdfController),
       ContagemScreen(
         authController: widget.authController,
         contagemController: widget.contagemController,
@@ -76,34 +82,9 @@ class _AppShellScreenState extends State<AppShellScreen> {
       ),
     ];
 
-    final destinosNav = <NavigationDestination>[
-      const NavigationDestination(
-        icon: Icon(Icons.bar_chart_outlined),
-        selectedIcon: Icon(Icons.bar_chart),
-        label: 'Dashboard',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.inventory_2_outlined),
-        selectedIcon: Icon(Icons.inventory_2),
-        label: 'Inventários',
-      ),
-      const NavigationDestination(
-        icon: Icon(Icons.people_outline),
-        selectedIcon: Icon(Icons.people),
-        label: 'Usuários',
-      ),
-      if (isAdmin)
-        const NavigationDestination(
-          icon: Icon(Icons.business_outlined),
-          selectedIcon: Icon(Icons.business),
-          label: 'Clientes',
-        ),
-      const NavigationDestination(
-        icon: Icon(Icons.qr_code_scanner_outlined),
-        selectedIcon: Icon(Icons.qr_code_scanner),
-        label: 'Contagem',
-      ),
-    ];
+    final navIndice = _abaAtual <= 2
+        ? _abaAtual
+        : (_abaAtual == telas.length - 1 ? 3 : 0);
 
     final indiceSeguro = _abaAtual < telas.length ? _abaAtual : 0;
 
@@ -152,9 +133,34 @@ class _AppShellScreenState extends State<AppShellScreen> {
         children: telas,
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: indiceSeguro,
-        onDestinationSelected: (idx) => setState(() => _abaAtual = idx),
-        destinations: destinosNav,
+        selectedIndex: navIndice,
+        onDestinationSelected: (idx) {
+          setState(() {
+            _abaAtual = idx == 3 ? telas.length - 1 : idx;
+          });
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart),
+            label: 'Dashboard',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.inventory_2_outlined),
+            selectedIcon: Icon(Icons.inventory_2),
+            label: 'Inventários',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people),
+            label: 'Usuários',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.qr_code_scanner_outlined),
+            selectedIcon: Icon(Icons.qr_code_scanner),
+            label: 'Contagem',
+          ),
+        ],
       ),
     );
   }
@@ -181,7 +187,8 @@ class _DrawerGestao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final contagemIndex = isAdmin ? 4 : 3;
+    final modeloPdfIndex = isAdmin ? 4 : 3;
+    final contagemIndex = isAdmin ? 5 : 4;
 
     return Drawer(
       backgroundColor: const Color(0xFF0F172A),
@@ -254,6 +261,12 @@ class _DrawerGestao extends StatelessWidget {
                 selecionado: abaAtual == 3,
                 onTap: () => aoSelecionarAba(3),
               ),
+            _DrawerItem(
+              icone: Icons.picture_as_pdf,
+              titulo: 'Modelo PDF',
+              selecionado: abaAtual == modeloPdfIndex,
+              onTap: () => aoSelecionarAba(modeloPdfIndex),
+            ),
             _DrawerItem(
               icone: Icons.qr_code_scanner,
               titulo: 'Contagem Mobile',
