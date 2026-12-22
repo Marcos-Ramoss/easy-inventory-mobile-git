@@ -7,6 +7,8 @@ import 'modules/auth/controllers/auth_controller.dart';
 import 'modules/auth/repositories/auth_repository.dart';
 import 'modules/auth/screens/login_screen.dart';
 import 'modules/auth/services/auth_service.dart';
+import 'modules/cliente/controllers/clientes_controller.dart';
+import 'modules/cliente/controllers/usuarios_controller.dart';
 import 'modules/cliente/repositories/cliente_repository.dart';
 import 'modules/cliente/services/cliente_service.dart';
 import 'modules/contagem/controllers/contagem_controller.dart';
@@ -39,6 +41,8 @@ class _EasyInventoryMobileAppState extends State<EasyInventoryMobileApp> {
   late final DashboardController _dashboardController;
   late final InventariosController _inventariosController;
   late final InventarioDetalheController _inventarioDetalheController;
+  late final UsuariosController _usuariosController;
+  late final ClientesController _clientesController;
   late final ContagemController _contagemController;
 
   @override
@@ -71,6 +75,8 @@ class _EasyInventoryMobileAppState extends State<EasyInventoryMobileApp> {
       inventarioService: inventarioService,
       clienteService: clienteService,
     );
+    _usuariosController = UsuariosController(clienteService);
+    _clientesController = ClientesController(clienteService);
     _contagemController = ContagemController(
       ContagemService(
         repository: ContagemRepository(_dioClient),
@@ -85,6 +91,8 @@ class _EasyInventoryMobileAppState extends State<EasyInventoryMobileApp> {
     _dashboardController.dispose();
     _inventariosController.dispose();
     _inventarioDetalheController.dispose();
+    _usuariosController.dispose();
+    _clientesController.dispose();
     _contagemController.dispose();
     super.dispose();
   }
@@ -113,6 +121,8 @@ class _EasyInventoryMobileAppState extends State<EasyInventoryMobileApp> {
             dashboardController: _dashboardController,
             inventariosController: _inventariosController,
             inventarioDetalheController: _inventarioDetalheController,
+            usuariosController: _usuariosController,
+            clientesController: _clientesController,
             contagemController: _contagemController,
           );
         },

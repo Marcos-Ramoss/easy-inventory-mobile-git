@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../modules/auth/controllers/auth_controller.dart';
+import '../../modules/cliente/controllers/clientes_controller.dart';
+import '../../modules/cliente/controllers/usuarios_controller.dart';
+import '../../modules/cliente/screens/clientes_screen.dart';
+import '../../modules/cliente/screens/usuarios_screen.dart';
 import '../../modules/contagem/controllers/contagem_controller.dart';
 import '../../modules/contagem/screens/contagem_screen.dart';
 import '../../modules/dashboard/controllers/dashboard_controller.dart';
@@ -16,6 +20,8 @@ class AppShellScreen extends StatefulWidget {
     required this.dashboardController,
     required this.inventariosController,
     required this.inventarioDetalheController,
+    required this.usuariosController,
+    required this.clientesController,
     required this.contagemController,
   });
 
@@ -23,6 +29,8 @@ class AppShellScreen extends StatefulWidget {
   final DashboardController dashboardController;
   final InventariosController inventariosController;
   final InventarioDetalheController inventarioDetalheController;
+  final UsuariosController usuariosController;
+  final ClientesController clientesController;
   final ContagemController contagemController;
 
   @override
@@ -44,11 +52,60 @@ class _AppShellScreenState extends State<AppShellScreen> {
       );
     }
 
+    final isAdmin = perfil == 'ADMIN';
     final tituloAba = switch (_abaAtual) {
       0 => 'Dashboard',
       1 => 'Inventários',
+      2 => 'Usuários',
+      3 => isAdmin ? 'Clientes' : 'Contagem Mobile',
       _ => 'Contagem Mobile',
     };
+
+    final telas = <Widget>[
+      DashboardScreen(controller: widget.dashboardController),
+      InventariosScreen(
+        controller: widget.inventariosController,
+        detalheController: widget.inventarioDetalheController,
+      ),
+      UsuariosScreen(controller: widget.usuariosController),
+      if (isAdmin) ClientesScreen(controller: widget.clientesController),
+      ContagemScreen(
+        authController: widget.authController,
+        contagemController: widget.contagemController,
+        exibirAppBar: false,
+      ),
+    ];
+
+    final destinosNav = <NavigationDestination>[
+      const NavigationDestination(
+        icon: Icon(Icons.bar_chart_outlined),
+        selectedIcon: Icon(Icons.bar_chart),
+        label: 'Dashboard',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.inventory_2_outlined),
+        selectedIcon: Icon(Icons.inventory_2),
+        label: 'Inventários',
+      ),
+      const NavigationDestination(
+        icon: Icon(Icons.people_outline),
+        selectedIcon: Icon(Icons.people),
+        label: 'Usuários',
+      ),
+      if (isAdmin)
+        const NavigationDestination(
+          icon: Icon(Icons.business_outlined),
+          selectedIcon: Icon(Icons.business),
+          label: 'Clientes',
+        ),
+      const NavigationDestination(
+        icon: Icon(Icons.qr_code_scanner_outlined),
+        selectedIcon: Icon(Icons.qr_code_scanner),
+        label: 'Contagem',
+      ),
+    ];
+
+    final indiceSeguro = _abaAtual < telas.length ? _abaAtual : 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -82,7 +139,8 @@ class _AppShellScreenState extends State<AppShellScreen> {
         nomeUsuario: usuario?.nome ?? '',
         emailUsuario: usuario?.email ?? '',
         perfil: perfil,
-        abaAtual: _abaAtual,
+        isAdmin: isAdmin,
+        abaAtual: indiceSeguro,
         aoSelecionarAba: (idx) {
           setState(() => _abaAtual = idx);
           Navigator.of(context).pop();
@@ -90,40 +148,13 @@ class _AppShellScreenState extends State<AppShellScreen> {
         aoSair: widget.authController.sair,
       ),
       body: IndexedStack(
-        index: _abaAtual,
-        children: [
-          DashboardScreen(controller: widget.dashboardController),
-          InventariosScreen(
-            controller: widget.inventariosController,
-            detalheController: widget.inventarioDetalheController,
-          ),
-          ContagemScreen(
-            authController: widget.authController,
-            contagemController: widget.contagemController,
-            exibirAppBar: false,
-          ),
-        ],
+        index: indiceSeguro,
+        children: telas,
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _abaAtual,
+        selectedIndex: indiceSeguro,
         onDestinationSelected: (idx) => setState(() => _abaAtual = idx),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'Dashboard',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2),
-            label: 'Inventários',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.qr_code_scanner_outlined),
-            selectedIcon: Icon(Icons.qr_code_scanner),
-            label: 'Contagem',
-          ),
-        ],
+        destinations: destinosNav,
       ),
     );
   }
@@ -134,6 +165,7 @@ class _DrawerGestao extends StatelessWidget {
     required this.nomeUsuario,
     required this.emailUsuario,
     required this.perfil,
+    required this.isAdmin,
     required this.abaAtual,
     required this.aoSelecionarAba,
     required this.aoSair,
@@ -142,12 +174,15 @@ class _DrawerGestao extends StatelessWidget {
   final String nomeUsuario;
   final String emailUsuario;
   final String perfil;
+  final bool isAdmin;
   final int abaAtual;
   final ValueChanged<int> aoSelecionarAba;
   final VoidCallback aoSair;
 
   @override
   Widget build(BuildContext context) {
+    final contagemIndex = isAdmin ? 4 : 3;
+
     return Drawer(
       backgroundColor: const Color(0xFF0F172A),
       child: SafeArea(
@@ -194,35 +229,36 @@ class _DrawerGestao extends StatelessWidget {
               ),
             ),
             const Divider(color: Colors.white12, height: 1),
-            ListTile(
-              leading: const Icon(Icons.bar_chart, color: Colors.white70),
-              title: const Text(
-                'Dashboard',
-                style: TextStyle(color: Colors.white),
-              ),
-              selected: abaAtual == 0,
-              selectedTileColor: AppTheme.primary.withValues(alpha: 0.35),
+            _DrawerItem(
+              icone: Icons.bar_chart,
+              titulo: 'Dashboard',
+              selecionado: abaAtual == 0,
               onTap: () => aoSelecionarAba(0),
             ),
-            ListTile(
-              leading: const Icon(Icons.inventory_2, color: Colors.white70),
-              title: const Text(
-                'Inventários',
-                style: TextStyle(color: Colors.white),
-              ),
-              selected: abaAtual == 1,
-              selectedTileColor: AppTheme.primary.withValues(alpha: 0.35),
+            _DrawerItem(
+              icone: Icons.inventory_2,
+              titulo: 'Inventários',
+              selecionado: abaAtual == 1,
               onTap: () => aoSelecionarAba(1),
             ),
-            ListTile(
-              leading: const Icon(Icons.qr_code_scanner, color: Colors.white70),
-              title: const Text(
-                'Contagem Mobile',
-                style: TextStyle(color: Colors.white),
-              ),
-              selected: abaAtual == 2,
-              selectedTileColor: AppTheme.primary.withValues(alpha: 0.35),
+            _DrawerItem(
+              icone: Icons.people,
+              titulo: 'Usuários',
+              selecionado: abaAtual == 2,
               onTap: () => aoSelecionarAba(2),
+            ),
+            if (isAdmin)
+              _DrawerItem(
+                icone: Icons.business,
+                titulo: 'Clientes',
+                selecionado: abaAtual == 3,
+                onTap: () => aoSelecionarAba(3),
+              ),
+            _DrawerItem(
+              icone: Icons.qr_code_scanner,
+              titulo: 'Contagem Mobile',
+              selecionado: abaAtual == contagemIndex,
+              onTap: () => aoSelecionarAba(contagemIndex),
             ),
             const Spacer(),
             const Divider(color: Colors.white12, height: 1),
@@ -261,6 +297,31 @@ class _DrawerGestao extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DrawerItem extends StatelessWidget {
+  const _DrawerItem({
+    required this.icone,
+    required this.titulo,
+    required this.selecionado,
+    required this.onTap,
+  });
+
+  final IconData icone;
+  final String titulo;
+  final bool selecionado;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icone, color: Colors.white70),
+      title: Text(titulo, style: const TextStyle(color: Colors.white)),
+      selected: selecionado,
+      selectedTileColor: AppTheme.primary.withValues(alpha: 0.35),
+      onTap: onTap,
     );
   }
 }
