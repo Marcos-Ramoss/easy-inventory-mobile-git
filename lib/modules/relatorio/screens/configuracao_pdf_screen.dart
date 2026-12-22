@@ -144,6 +144,105 @@ class _ConfiguracaoPdfScreenState extends State<ConfiguracaoPdfScreen> {
     }
   }
 
+  Future<void> _abrirSeletorCor() async {
+    var hsv = HSVColor.fromColor(_parseColor(_corCtrl.text));
+    final escolhida = await showDialog<Color>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final corAtual = hsv.toColor();
+            return AlertDialog(
+              title: const Text('Escolher cor do tema'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    height: 44,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: corAtual,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.border),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      _toHex(corAtual),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Cor (Matiz)', style: TextStyle(fontSize: 12)),
+                  ),
+                  Slider(
+                    value: hsv.hue,
+                    min: 0,
+                    max: 360,
+                    onChanged: (v) => setModalState(() {
+                      hsv = hsv.withHue(v);
+                    }),
+                  ),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Saturação', style: TextStyle(fontSize: 12)),
+                  ),
+                  Slider(
+                    value: hsv.saturation,
+                    min: 0,
+                    max: 1,
+                    onChanged: (v) => setModalState(() {
+                      hsv = hsv.withSaturation(v);
+                    }),
+                  ),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Brilho', style: TextStyle(fontSize: 12)),
+                  ),
+                  Slider(
+                    value: hsv.value,
+                    min: 0.15,
+                    max: 0.9,
+                    onChanged: (v) => setModalState(() {
+                      hsv = hsv.withValue(v);
+                    }),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(corAtual),
+                  child: const Text('Aplicar'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (escolhida != null && mounted) {
+      setState(() {
+        _corCtrl.text = _toHex(escolhida);
+      });
+    }
+  }
+
+  String _toHex(Color c) {
+    final r = (c.r * 255).round().toRadixString(16).padLeft(2, '0');
+    final g = (c.g * 255).round().toRadixString(16).padLeft(2, '0');
+    final b = (c.b * 255).round().toRadixString(16).padLeft(2, '0');
+    return '#$r$g$b'.toUpperCase();
+  }
+
   Color _parseColor(String hex) {
     try {
       final clean = hex.replaceAll('#', '');
@@ -241,6 +340,22 @@ class _ConfiguracaoPdfScreenState extends State<ConfiguracaoPdfScreen> {
                             ],
                           ],
                         ),
+                        if (_logoBase64 != null) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            height: 56,
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surface,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: AppTheme.border),
+                            ),
+                            child: Image.memory(
+                              base64Decode(_logoBase64!.split(',').last),
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 14),
                         const Text(
                           'Cor principal',
@@ -275,20 +390,45 @@ class _ConfiguracaoPdfScreenState extends State<ConfiguracaoPdfScreen> {
                           }).toList(),
                         ),
                         const SizedBox(height: 12),
-                        TextFormField(
-                          controller: _corCtrl,
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                            labelText: 'Cor Hex (#RRGGBB)',
-                          ),
-                          validator: (v) {
-                            if (v == null ||
-                                !RegExp(r'^#[0-9A-Fa-f]{6}$')
-                                    .hasMatch(v.trim())) {
-                              return 'Informe uma cor hex válida (ex: #1E3A8A).';
-                            }
-                            return null;
-                          },
+                        Row(
+                          children: [
+                            InkWell(
+                              onTap: _abrirSeletorCor,
+                              borderRadius: BorderRadius.circular(10),
+                              child: Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: corAtual,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppTheme.border),
+                                ),
+                                child: const Icon(
+                                  Icons.colorize,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextFormField(
+                                controller: _corCtrl,
+                                onChanged: (_) => setState(() {}),
+                                decoration: const InputDecoration(
+                                  labelText: 'Cor Hex (#RRGGBB)',
+                                ),
+                                validator: (v) {
+                                  if (v == null ||
+                                      !RegExp(r'^#[0-9A-Fa-f]{6}$')
+                                          .hasMatch(v.trim())) {
+                                    return 'Informe uma cor hex válida (ex: #1E3A8A).';
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         TextFormField(
