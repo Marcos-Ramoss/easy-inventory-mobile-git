@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../controllers/auth_controller.dart';
@@ -21,9 +23,30 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _senhaController = TextEditingController();
   bool _ocultarSenha = true;
+  bool _conexaoLenta = false;
+  Timer? _timerConexaoLenta;
+  String? _versaoApp;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarVersao();
+  }
+
+  Future<void> _carregarVersao() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted && info.version.isNotEmpty) {
+        setState(() {
+          _versaoApp = 'v${info.version} (${info.buildNumber})';
+        });
+      }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
+    _timerConexaoLenta?.cancel();
     _emailController.dispose();
     _senhaController.dispose();
     super.dispose();
@@ -35,10 +58,23 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     FocusScope.of(context).unfocus();
 
+    _timerConexaoLenta?.cancel();
+    setState(() => _conexaoLenta = false);
+    _timerConexaoLenta = Timer(const Duration(seconds: 3), () {
+      if (mounted && widget.authController.carregando) {
+        setState(() => _conexaoLenta = true);
+      }
+    });
+
     final ok = await widget.authController.entrar(
       email: _emailController.text,
       senha: _senhaController.text,
     );
+
+    _timerConexaoLenta?.cancel();
+    if (mounted && _conexaoLenta) {
+      setState(() => _conexaoLenta = false);
+    }
 
     if (ok) {
       TextInput.finishAutofillContext();
@@ -64,7 +100,11 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              child: Card(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Card(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Form(
@@ -178,6 +218,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                   : const Icon(Icons.login),
                               label: Text(carregando ? 'Entrando...' : 'Entrar'),
                             ),
+                            if (carregando && _conexaoLenta) ...[
+                              const SizedBox(height: 12),
+                              const Text(
+                                'Conectando ao servidor... O primeiro acesso pode levar alguns segundos.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: AppTheme.textSecondary,
+                                ),
+                              ),
+                            ],
                           ],
                           ),
                         );
@@ -186,10 +237,32 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-            ),
+              const SizedBox(height: 16),
+              const Text(
+                'Não tem acesso ou esqueceu a senha? Solicite ao gerente.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.textSecondary,
+                ),
+              ),
+              if (_versaoApp != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  _versaoApp!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.textMuted,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),
-    );
+    ),
+  ),
+);
   }
 }
