@@ -17,10 +17,12 @@ class ContagemScreen extends StatefulWidget {
     super.key,
     required this.authController,
     required this.contagemController,
+    this.exibirAppBar = true,
   });
 
   final AuthController authController;
   final ContagemController contagemController;
+  final bool exibirAppBar;
 
   @override
   State<ContagemScreen> createState() => _ContagemScreenState();
@@ -161,6 +163,27 @@ class _ContagemScreenState extends State<ContagemScreen> {
     }
   }
 
+  Future<void> _pegarItem(ItemContagemCega item) async {
+    final resultado = await widget.contagemController.pegarItem(item);
+    if (!mounted) {
+      return;
+    }
+
+    final ativo = widget.contagemController.itemSelecionado;
+    if (resultado.sucesso && ativo != null) {
+      _preencherQuantidadeAtual(ativo);
+      _quantidadeFocusNode.requestFocus();
+    }
+
+    AppToast.show(
+      context,
+      title: resultado.titulo ?? (resultado.sucesso ? 'Item assumido' : 'Erro'),
+      message: resultado.mensagem ?? '',
+      severity:
+          resultado.sucesso ? AppToastSeverity.success : AppToastSeverity.error,
+    );
+  }
+
   Future<void> _finalizarMinhaContagem() async {
     final resultado =
         await widget.contagemController.finalizarMinhaContagem();
@@ -186,39 +209,44 @@ class _ContagemScreenState extends State<ContagemScreen> {
         final rodada = ctrl.rodadaSelecionada;
 
         return Scaffold(
-          appBar: AppBar(
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Contagem Mobile',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                if (widget.authController.usuario != null)
-                  Text(
-                    widget.authController.usuario!.nome,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.textSecondary,
-                      fontWeight: FontWeight.w500,
-                    ),
+          appBar: widget.exibirAppBar
+              ? AppBar(
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Contagem Mobile',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (widget.authController.usuario != null)
+                        Text(
+                          widget.authController.usuario!.nome,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppTheme.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Atualizar',
-                onPressed: () =>
-                    ctrl.carregarMinhasContagens(preservarSelecao: true),
-                icon: const Icon(Icons.refresh),
-              ),
-              IconButton(
-                tooltip: 'Sair',
-                onPressed: widget.authController.sair,
-                icon: const Icon(Icons.logout),
-              ),
-            ],
-          ),
+                  actions: [
+                    IconButton(
+                      tooltip: 'Atualizar',
+                      onPressed: () =>
+                          ctrl.carregarMinhasContagens(preservarSelecao: true),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                    IconButton(
+                      tooltip: 'Sair',
+                      onPressed: widget.authController.sair,
+                      icon: const Icon(Icons.logout),
+                    ),
+                  ],
+                )
+              : null,
           body: RefreshIndicator(
             onRefresh: () =>
                 ctrl.carregarMinhasContagens(preservarSelecao: true),
@@ -295,15 +323,22 @@ class _ContagemScreenState extends State<ContagemScreen> {
                         quantidadeController: _quantidadeController,
                         quantidadeFocusNode: _quantidadeFocusNode,
                         salvando: ctrl.salvando,
+                        pegando:
+                            ctrl.pegandoItemId == ctrl.itemSelecionado!.contagemId,
                         aoDefinir: () =>
                             _definirQuantidade(ctrl.itemSelecionado!),
+                        aoPegar: () => _pegarItem(ctrl.itemSelecionado!),
                       ),
                   ],
                   const SizedBox(height: 12),
                   ListaItensCard(
-                    itens: ctrl.itens,
+                    meusItens: ctrl.meusItens,
+                    itensDisponiveis: ctrl.itensDisponiveis,
                     itemSelecionadoId: ctrl.itemSelecionadoId,
+                    pegandoItemId: ctrl.pegandoItemId,
+                    rodadaEncerrada: rodada.estaEncerrada,
                     aoSelecionarItem: _aoSelecionarItem,
+                    aoPegarItem: _pegarItem,
                   ),
                 ],
               ],

@@ -28,15 +28,21 @@ class ContagemController extends ChangeNotifier {
   bool _carregandoLista = true;
   bool _carregandoItens = false;
   bool _salvando = false;
+  String? _pegandoItemId;
   bool _finalizando = false;
 
   List<MinhaContagem> get minhasContagens => _minhasContagens;
   List<ItemContagemCega> get itens => _itens;
+  List<ItemContagemCega> get meusItens =>
+      _itens.where((i) => !i.disponivel).toList();
+  List<ItemContagemCega> get itensDisponiveis =>
+      _itens.where((i) => i.disponivel).toList();
   String? get rodadaSelecionadaId => _rodadaSelecionadaId;
   String? get itemSelecionadoId => _itemSelecionadoId;
   bool get carregandoLista => _carregandoLista;
   bool get carregandoItens => _carregandoItens;
   bool get salvando => _salvando;
+  String? get pegandoItemId => _pegandoItemId;
   bool get finalizando => _finalizando;
 
   MinhaContagem? get rodadaSelecionada {
@@ -57,12 +63,12 @@ class ContagemController extends ChangeNotifier {
     return null;
   }
 
-  int get totalContados => _itens.where((i) => i.foiContado).length;
+  int get totalContados => meusItens.where((i) => i.foiContado).length;
 
   bool get todosContados =>
-      _itens.isNotEmpty && _itens.every((i) => i.foiContado);
+      meusItens.isNotEmpty && meusItens.every((i) => i.foiContado);
 
-  String get progressoTexto => '$totalContados/${_itens.length} registrados';
+  String get progressoTexto => '$totalContados/${meusItens.length} registrados';
 
   Future<ResultadoAcao> carregarMinhasContagens({bool preservarSelecao = false}) async {
     _carregandoLista = true;
@@ -127,9 +133,10 @@ class ContagemController extends ChangeNotifier {
       _itens = await _service.listarItensCegos(rodadaId);
       _carregandoItens = false;
 
-      if (_itens.isNotEmpty) {
-        final proximoPendente = _itens.where((i) => !i.foiContado).firstOrNull;
-        _itemSelecionadoId = (proximoPendente ?? _itens.first).contagemId;
+      final meus = meusItens;
+      if (meus.isNotEmpty) {
+        final proximoPendente = meus.where((i) => !i.foiContado).firstOrNull;
+        _itemSelecionadoId = (proximoPendente ?? meus.first).contagemId;
       } else {
         _itemSelecionadoId = null;
       }
@@ -156,6 +163,51 @@ class ContagemController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<ResultadoAcao> pegarItem(ItemContagemCega item) async {
+    final rodadaId = _rodadaSelecionadaId;
+    if (rodadaId == null || _pegandoItemId != null) {
+      return const ResultadoAcao(
+        sucesso: false,
+        titulo: 'Atenção',
+        mensagem: 'Nenhuma rodada selecionada.',
+      );
+    }
+
+    _pegandoItemId = item.contagemId;
+    notifyListeners();
+
+    try {
+      final atualizado = await _service.pegarItem(
+        rodadaId: rodadaId,
+        contagemId: item.contagemId,
+      );
+      _itens = _itens
+          .map((i) => i.contagemId == atualizado.contagemId ? atualizado : i)
+          .toList();
+      _itemSelecionadoId = atualizado.contagemId;
+      _pegandoItemId = null;
+      notifyListeners();
+      return ResultadoAcao(
+        sucesso: true,
+        titulo: 'Item assumido',
+        mensagem: '${atualizado.nome} adicionado à sua lista.',
+      );
+    } on ApiException catch (e) {
+      _pegandoItemId = null;
+      notifyListeners();
+      await carregarItens(rodadaId);
+      return ResultadoAcao(sucesso: false, titulo: 'Indisponível', mensagem: e.message);
+    } catch (_) {
+      _pegandoItemId = null;
+      notifyListeners();
+      return const ResultadoAcao(
+        sucesso: false,
+        titulo: 'Erro',
+        mensagem: 'Não foi possível assumir este item.',
+      );
+    }
+  }
+
   Future<ResultadoAcao> processarCodigoLido(
     String codigo, {
     required String origem,
@@ -174,11 +226,19 @@ class ContagemController extends ChangeNotifier {
       return ResultadoAcao(
         sucesso: false,
         titulo: 'Código não encontrado',
-        mensagem: 'Código "${codigo.trim()}" não pertence à sua lista nesta rodada.',
+        mensagem: 'Código "${codigo.trim()}" não está disponível para você nesta rodada.',
       );
     }
 
     _itemSelecionadoId = encontrado.contagemId;
+    if (encontrado.disponivel) {
+      notifyListeners();
+      return ResultadoAcao(
+        sucesso: false,
+        titulo: 'Item disponível',
+        mensagem: 'Toque em "Pegar item" para assumir ${encontrado.nome} antes de contar.',
+      );
+    }
     _salvando = true;
     notifyListeners();
 
@@ -259,7 +319,7 @@ class ContagemController extends ChangeNotifier {
           .toList();
 
       _atualizarResumoContadosRodada(rodadaId);
-      _itemSelecionadoId = _service.buscarProximoItemId(_itens, item.contagemId);
+      _itemSelecionadoId = _service.buscarProximoItemId(meusItens, item.contagemId);
       _salvando = false;
       notifyListeners();
 
