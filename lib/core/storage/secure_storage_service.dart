@@ -7,6 +7,8 @@ class SecureStorageService {
 
   static const String _tokenKey = 'easy_inventory_jwt_token';
   static const String _userJsonKey = 'easy_inventory_user_json';
+  static const String _pularConfirmacaoDefinirKey =
+      'easy_inventory_pular_confirmacao_definir';
 
   final FlutterSecureStorage _storage;
 
@@ -19,6 +21,19 @@ class SecureStorageService {
       _storage.write(key: _userJsonKey, value: userJson);
 
   Future<String?> readUserJson() => _storage.read(key: _userJsonKey);
+
+  Future<void> savePularConfirmacaoDefinir(bool pular) => _storage.write(
+        key: _pularConfirmacaoDefinirKey,
+        value: pular ? 'true' : 'false',
+      );
+
+  Future<bool> readPularConfirmacaoDefinir() async {
+    try {
+      return (await _storage.read(key: _pularConfirmacaoDefinirKey)) == 'true';
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<void> clearAll() async {
     await _storage.delete(key: _tokenKey);

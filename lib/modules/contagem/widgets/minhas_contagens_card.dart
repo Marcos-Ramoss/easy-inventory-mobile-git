@@ -10,14 +10,18 @@ class MinhasContagensCard extends StatelessWidget {
     required this.minhasContagens,
     required this.rodadaSelecionadaId,
     required this.progressoTexto,
+    required this.confirmarAoDefinir,
     required this.aoTrocarRodada,
+    required this.aoAlterarConfirmarAoDefinir,
   });
 
   final bool carregando;
   final List<MinhaContagem> minhasContagens;
   final String? rodadaSelecionadaId;
   final String progressoTexto;
+  final bool confirmarAoDefinir;
   final ValueChanged<String> aoTrocarRodada;
+  final ValueChanged<bool> aoAlterarConfirmarAoDefinir;
 
   @override
   Widget build(BuildContext context) {
@@ -118,6 +122,26 @@ class MinhasContagensCard extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 4),
+                      CheckboxListTile(
+                        value: confirmarAoDefinir,
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: const Text(
+                          'Confirmar ao definir quantidade',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        onChanged: (valor) {
+                          if (valor != null) {
+                            aoAlterarConfirmarAoDefinir(valor);
+                          }
+                        },
                       ),
                     ],
                   ),

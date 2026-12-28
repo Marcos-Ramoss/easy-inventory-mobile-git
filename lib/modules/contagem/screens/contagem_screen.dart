@@ -132,6 +132,13 @@ class _ContagemScreenState extends State<ContagemScreen> {
       return;
     }
 
+    if (!widget.contagemController.pularConfirmacaoDefinir) {
+      final confirmado = await _confirmarDefinirDialog(item, valor);
+      if (!confirmado || !mounted) {
+        return;
+      }
+    }
+
     final resultado = await widget.contagemController.definirQuantidade(
       item,
       valor,
@@ -161,6 +168,64 @@ class _ContagemScreenState extends State<ContagemScreen> {
         severity: AppToastSeverity.error,
       );
     }
+  }
+
+  Future<bool> _confirmarDefinirDialog(
+    ItemContagemCega item,
+    int valor,
+  ) async {
+    var naoPerguntar = false;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Text('Confirmar quantidade'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Deseja registrar a quantidade $valor para ${item.nome}?',
+                  ),
+                  const SizedBox(height: 12),
+                  CheckboxListTile(
+                    value: naoPerguntar,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text(
+                      'Não mostrar esta confirmação novamente',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                    onChanged: (v) {
+                      setDialogState(() {
+                        naoPerguntar = v ?? false;
+                      });
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('Confirmar'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmado == true && naoPerguntar) {
+      await widget.contagemController.marcarPularConfirmacaoDefinir(true);
+    }
+    return confirmado == true;
   }
 
   Future<void> _pegarItem(ItemContagemCega item) async {
@@ -258,6 +323,9 @@ class _ContagemScreenState extends State<ContagemScreen> {
                   minhasContagens: ctrl.minhasContagens,
                   rodadaSelecionadaId: ctrl.rodadaSelecionadaId,
                   progressoTexto: ctrl.progressoTexto,
+                  confirmarAoDefinir: !ctrl.pularConfirmacaoDefinir,
+                  aoAlterarConfirmarAoDefinir: (exigir) =>
+                      ctrl.marcarPularConfirmacaoDefinir(!exigir),
                   aoTrocarRodada: (id) async {
                     final res = await ctrl.selecionarRodada(id);
                     if (!res.sucesso && context.mounted && res.mensagem != null) {

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/storage/secure_storage_service.dart';
 import '../models/contagem_models.dart';
 import '../services/contagem_service.dart';
 
@@ -16,9 +17,11 @@ class ResultadoAcao {
 }
 
 class ContagemController extends ChangeNotifier {
-  ContagemController(this._service);
+  ContagemController(this._service, {SecureStorageService? storage})
+      : _storage = storage ?? SecureStorageService();
 
   final ContagemService _service;
+  final SecureStorageService _storage;
 
   List<MinhaContagem> _minhasContagens = const [];
   List<ItemContagemCega> _itens = const [];
@@ -30,6 +33,7 @@ class ContagemController extends ChangeNotifier {
   bool _salvando = false;
   String? _pegandoItemId;
   bool _finalizando = false;
+  bool _pularConfirmacaoDefinir = false;
 
   List<MinhaContagem> get minhasContagens => _minhasContagens;
   List<ItemContagemCega> get itens => _itens;
@@ -44,6 +48,15 @@ class ContagemController extends ChangeNotifier {
   bool get salvando => _salvando;
   String? get pegandoItemId => _pegandoItemId;
   bool get finalizando => _finalizando;
+  bool get pularConfirmacaoDefinir => _pularConfirmacaoDefinir;
+
+  Future<void> marcarPularConfirmacaoDefinir(bool pular) async {
+    _pularConfirmacaoDefinir = pular;
+    notifyListeners();
+    try {
+      await _storage.savePularConfirmacaoDefinir(pular);
+    } catch (_) {}
+  }
 
   MinhaContagem? get rodadaSelecionada {
     for (final r in _minhasContagens) {
@@ -75,6 +88,7 @@ class ContagemController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      _pularConfirmacaoDefinir = await _storage.readPularConfirmacaoDefinir();
       _minhasContagens = await _service.listarMinhasContagens();
       _carregandoLista = false;
 
