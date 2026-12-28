@@ -38,7 +38,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final info = await PackageInfo.fromPlatform();
       if (mounted && info.version.isNotEmpty) {
         setState(() {
-          _versaoApp = 'v${info.version} (${info.buildNumber})';
+          _versaoApp = 'v${info.version}';
         });
       }
     } catch (_) {}
