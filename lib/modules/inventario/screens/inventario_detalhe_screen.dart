@@ -6,7 +6,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/arquivo_share_helper.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/skeleton_box.dart';
-import '../../cliente/models/cliente_models.dart';
 import '../controllers/inventario_detalhe_controller.dart';
 import '../models/inventario_models.dart';
 
@@ -110,90 +109,6 @@ class _InventarioDetalheScreenState extends State<InventarioDetalheScreen> {
       nomeArquivo: nomeArquivo,
       titulo: titulo,
     );
-  }
-
-  Future<void> _abrirSeletorOperadores(RodadaResumo rodada) async {
-    final operadores = widget.controller.operadores;
-    if (operadores.isEmpty) {
-      AppToast.show(
-        context,
-        title: 'Sem operadores',
-        message: 'Nenhum operador ativo cadastrado para este cliente.',
-        severity: AppToastSeverity.warn,
-      );
-      return;
-    }
-
-    final selecionados = <String>{};
-    final confirmar = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Distribuir ${rodada.numeroContagem}ª Rodada',
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 320),
-                      child: ListView(
-                        shrinkWrap: true,
-                        children: operadores.map((UsuarioClienteResumo op) {
-                          final marcado = selecionados.contains(op.usuarioId);
-                          return CheckboxListTile(
-                            value: marcado,
-                            title: Text(op.nome),
-                            subtitle: Text('${op.perfil} · ${op.email}'),
-                            onChanged: (v) {
-                              setModalState(() {
-                                if (v == true) {
-                                  selecionados.add(op.usuarioId);
-                                } else {
-                                  selecionados.remove(op.usuarioId);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: selecionados.isEmpty
-                          ? null
-                          : () => Navigator.of(ctx).pop(true),
-                      icon: const Icon(Icons.group_add),
-                      label: Text('Distribuir (${selecionados.length})'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    if (confirmar == true && selecionados.isNotEmpty && mounted) {
-      await _executarComFeedback(
-        () => widget.controller.atribuirOperadores(
-          rodada.rodadaId,
-          selecionados.toList(),
-        ),
-      );
-    }
   }
 
   Future<void> _abrirHistoricoItem(DivergenciaItem item) async {
@@ -388,7 +303,6 @@ class _InventarioDetalheScreenState extends State<InventarioDetalheScreen> {
                             _CardRodadas(
                               rodadas: ctrl.rodadas,
                               executando: ctrl.executandoAcao,
-                              aoDistribuir: _abrirSeletorOperadores,
                               aoFechar: (r) => _executarComFeedback(
                                 () => ctrl.fecharRodada(r.rodadaId),
                               ),
@@ -523,13 +437,11 @@ class _CardRodadas extends StatelessWidget {
   const _CardRodadas({
     required this.rodadas,
     required this.executando,
-    required this.aoDistribuir,
     required this.aoFechar,
   });
 
   final List<RodadaResumo> rodadas;
   final bool executando;
-  final ValueChanged<RodadaResumo> aoDistribuir;
   final ValueChanged<RodadaResumo> aoFechar;
 
   @override
@@ -586,34 +498,20 @@ class _CardRodadas extends StatelessWidget {
                     ),
                     if (!r.fechada) ...[
                       const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: (executando ||
-                                      r.itensAtribuidos >= r.totalItens)
-                                  ? null
-                                  : () => aoDistribuir(r),
-                              icon: const Icon(Icons.group_add, size: 18),
-                              label: const Text('Distribuir'),
-                            ),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: (executando ||
+                                  r.itensContados < r.totalItens ||
+                                  r.totalItens == 0)
+                              ? null
+                              : () => aoFechar(r),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.warning,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed: (executando ||
-                                      r.itensContados < r.totalItens ||
-                                      r.totalItens == 0)
-                                  ? null
-                                  : () => aoFechar(r),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppTheme.warning,
-                              ),
-                              icon: const Icon(Icons.flag, size: 18),
-                              label: const Text('Fechar rodada'),
-                            ),
-                          ),
-                        ],
+                          icon: const Icon(Icons.flag, size: 18),
+                          label: const Text('Fechar rodada'),
+                        ),
                       ),
                     ],
                   ],

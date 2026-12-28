@@ -20,6 +20,13 @@ class ContagemService {
     return _repository.listarItensCegos(rodadaId);
   }
 
+  Future<ItemContagemCega> pegarItem({
+    required String rodadaId,
+    required String contagemId,
+  }) {
+    return _repository.pegarItem(rodadaId, contagemId);
+  }
+
   Future<MovimentoContagemResponse> definirQuantidade({
     required String rodadaId,
     required String contagemId,

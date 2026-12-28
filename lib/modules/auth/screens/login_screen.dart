@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../controllers/auth_controller.dart';
@@ -39,7 +40,12 @@ class _LoginScreenState extends State<LoginScreen> {
       senha: _senhaController.text,
     );
 
-    if (!ok && mounted) {
+    if (ok) {
+      TextInput.finishAutofillContext();
+      return;
+    }
+
+    if (mounted) {
       AppToast.show(
         context,
         title: 'Falha no acesso',
@@ -67,15 +73,27 @@ class _LoginScreenState extends State<LoginScreen> {
                       animation: widget.authController,
                       builder: (context, _) {
                         final carregando = widget.authController.carregando;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const Icon(
-                              Icons.qr_code_scanner_rounded,
-                              size: 48,
-                              color: AppTheme.primary,
-                            ),
-                            const SizedBox(height: 12),
+                        return AutofillGroup(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Center(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Image.asset(
+                                    'assets/icon/logo.png',
+                                    width: 72,
+                                    height: 72,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => const Icon(
+                                      Icons.qr_code_scanner_rounded,
+                                      size: 48,
+                                      color: AppTheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
                             const Text(
                               'Easy Inventory',
                               textAlign: TextAlign.center,
@@ -119,6 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               controller: _senhaController,
                               obscureText: _ocultarSenha,
                               textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.password],
                               onFieldSubmitted: (_) => _submit(),
                               enabled: !carregando,
                               decoration: InputDecoration(
@@ -160,6 +179,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               label: Text(carregando ? 'Entrando...' : 'Entrar'),
                             ),
                           ],
+                          ),
                         );
                       },
                     ),

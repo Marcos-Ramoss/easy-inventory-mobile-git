@@ -36,6 +36,18 @@ class ContagemRepository {
     }
   }
 
+  Future<ItemContagemCega> pegarItem(String rodadaId, String contagemId) async {
+    try {
+      final response = await _dioClient.instance.post<Map<String, dynamic>>(
+        '/contagens/$rodadaId/itens/$contagemId/pegar',
+        data: const <String, dynamic>{},
+      );
+      return ItemContagemCega.fromJson(response.data ?? const {});
+    } catch (error) {
+      throw DioClient.mapError(error);
+    }
+  }
+
   Future<MovimentoContagemResponse> registrarMovimento(
     String rodadaId,
     RegistrarMovimentoRequest request,

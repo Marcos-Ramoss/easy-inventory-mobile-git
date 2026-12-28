@@ -163,6 +163,27 @@ class _ContagemScreenState extends State<ContagemScreen> {
     }
   }
 
+  Future<void> _pegarItem(ItemContagemCega item) async {
+    final resultado = await widget.contagemController.pegarItem(item);
+    if (!mounted) {
+      return;
+    }
+
+    final ativo = widget.contagemController.itemSelecionado;
+    if (resultado.sucesso && ativo != null) {
+      _preencherQuantidadeAtual(ativo);
+      _quantidadeFocusNode.requestFocus();
+    }
+
+    AppToast.show(
+      context,
+      title: resultado.titulo ?? (resultado.sucesso ? 'Item assumido' : 'Erro'),
+      message: resultado.mensagem ?? '',
+      severity:
+          resultado.sucesso ? AppToastSeverity.success : AppToastSeverity.error,
+    );
+  }
+
   Future<void> _finalizarMinhaContagem() async {
     final resultado =
         await widget.contagemController.finalizarMinhaContagem();
@@ -302,15 +323,22 @@ class _ContagemScreenState extends State<ContagemScreen> {
                         quantidadeController: _quantidadeController,
                         quantidadeFocusNode: _quantidadeFocusNode,
                         salvando: ctrl.salvando,
+                        pegando:
+                            ctrl.pegandoItemId == ctrl.itemSelecionado!.contagemId,
                         aoDefinir: () =>
                             _definirQuantidade(ctrl.itemSelecionado!),
+                        aoPegar: () => _pegarItem(ctrl.itemSelecionado!),
                       ),
                   ],
                   const SizedBox(height: 12),
                   ListaItensCard(
-                    itens: ctrl.itens,
+                    meusItens: ctrl.meusItens,
+                    itensDisponiveis: ctrl.itensDisponiveis,
                     itemSelecionadoId: ctrl.itemSelecionadoId,
+                    pegandoItemId: ctrl.pegandoItemId,
+                    rodadaEncerrada: rodada.estaEncerrada,
                     aoSelecionarItem: _aoSelecionarItem,
+                    aoPegarItem: _pegarItem,
                   ),
                 ],
               ],

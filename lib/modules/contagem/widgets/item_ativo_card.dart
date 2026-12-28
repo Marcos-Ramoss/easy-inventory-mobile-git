@@ -10,23 +10,32 @@ class ItemAtivoCard extends StatelessWidget {
     required this.quantidadeController,
     required this.quantidadeFocusNode,
     required this.salvando,
+    required this.pegando,
     required this.aoDefinir,
+    required this.aoPegar,
   });
 
   final ItemContagemCega item;
   final TextEditingController quantidadeController;
   final FocusNode quantidadeFocusNode;
   final bool salvando;
+  final bool pegando;
   final VoidCallback aoDefinir;
+  final VoidCallback aoPegar;
 
   @override
   Widget build(BuildContext context) {
     final contado = item.foiContado;
-    final badgeBg = contado ? AppTheme.successSoft : AppTheme.warningSoft;
-    final badgeFg = contado ? AppTheme.success : AppTheme.warning;
-    final badgeText = contado
-        ? '${item.quantidade} ${item.unidadeExibicao}'
-        : 'Não contado';
+    final disponivel = item.disponivel;
+    final badgeBg = disponivel
+        ? AppTheme.primarySoft
+        : (contado ? AppTheme.successSoft : AppTheme.warningSoft);
+    final badgeFg = disponivel
+        ? AppTheme.primary
+        : (contado ? AppTheme.success : AppTheme.warning);
+    final badgeText = disponivel
+        ? 'Disponível'
+        : (contado ? '${item.quantidade} ${item.unidadeExibicao}' : 'Não contado');
 
     return Card(
       shape: RoundedRectangleBorder(
@@ -86,46 +95,65 @@ class ItemAtivoCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: quantidadeController,
-                    focusNode: quantidadeFocusNode,
-                    enabled: !salvando,
-                    keyboardType: TextInputType.number,
-                    textInputAction: TextInputAction.done,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    onSubmitted: (_) => aoDefinir(),
-                    decoration: const InputDecoration(
-                      hintText: 'Informar qtd. exata',
+            if (disponivel)
+              SizedBox(
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: pegando ? null : aoPegar,
+                  icon: pegando
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.add_circle_outline, size: 20),
+                  label: const Text('Pegar item'),
+                ),
+              )
+            else
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: quantidadeController,
+                      focusNode: quantidadeFocusNode,
+                      enabled: !salvando,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.done,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onSubmitted: (_) => aoDefinir(),
+                      decoration: const InputDecoration(
+                        hintText: 'Informar qtd. exata',
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  height: 48,
-                  child: FilledButton.icon(
-                    onPressed: salvando ? null : aoDefinir,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(108, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton.icon(
+                      onPressed: salvando ? null : aoDefinir,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(108, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      icon: salvando
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.check, size: 18),
+                      label: const Text('Definir'),
                     ),
-                    icon: salvando
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.check, size: 18),
-                    label: const Text('Definir'),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
       ),

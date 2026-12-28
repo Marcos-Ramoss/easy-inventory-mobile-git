@@ -73,6 +73,7 @@ class ItemContagemCega {
     required this.quantidade,
     required this.status,
     required this.versao,
+    this.disponivel = false,
   });
 
   final String contagemId;
@@ -83,6 +84,7 @@ class ItemContagemCega {
   final int? quantidade;
   final String status;
   final int versao;
+  final bool disponivel;
 
   bool get foiContado => quantidade != null;
 
@@ -101,12 +103,14 @@ class ItemContagemCega {
       quantidade: (json['quantidade'] as num?)?.toInt(),
       status: json['status']?.toString() ?? '',
       versao: (json['versao'] as num?)?.toInt() ?? 0,
+      disponivel: json['disponivel'] == true,
     );
   }
 
   ItemContagemCega copyWith({
     int? quantidade,
     String? status,
+    bool? disponivel,
   }) {
     return ItemContagemCega(
       contagemId: contagemId,
@@ -117,6 +121,7 @@ class ItemContagemCega {
       quantidade: quantidade ?? this.quantidade,
       status: status ?? this.status,
       versao: versao,
+      disponivel: disponivel ?? this.disponivel,
     );
   }
 }
